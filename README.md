@@ -45,6 +45,7 @@ src/extension/  browser-extension glue: content script, background worker, popup
 static/         manifest and HTML
 tests/          vitest unit tests (happy-dom for DOM tests)
 scripts/agent/  scheduled Claude Code runs that work through TASKS.md
+.github/        CI workflow (npm ci + npm run check on Node 22)
 ```
 
 ## Scripts

@@ -5,7 +5,8 @@ Reorder this list to change priorities.
 
 ## Now
 
-- [ ] Add a GitHub Actions workflow (`.github/workflows/ci.yml`) that runs `npm ci` and `npm run check` on push and pull request (Node 22).
+- [x] Add a GitHub Actions workflow (`.github/workflows/ci.yml`) that runs `npm ci` and `npm run check` on push and pull request (Node 22).
+- [ ] Confirm the first CI run on GitHub is green (lockfile installs cleanly with `npm ci` on Linux) and add a CI status badge to README.md.
 - [ ] Add extension icons (16/32/48/128 PNG, generated from a simple SVG shield/veil in `static/icons/`) and reference them in the manifest.
 - [ ] Options page: show rule errors inline next to the profile that has them, instead of one status line.
 - [ ] Options page: per-rule toggles for "case sensitive" and "whole word" (extend the line format, e.g. a `!cs` suffix, or add a small rule editor; document the choice).
