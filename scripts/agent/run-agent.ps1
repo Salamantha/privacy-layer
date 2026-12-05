@@ -95,15 +95,26 @@ $errFile = Join-Path $logDir "claude-$stamp.err.txt"
 $claudeArgs = @('-p', '--permission-mode', 'acceptEdits', '--max-turns', "$MaxTurns", '--output-format', 'text')
 if ($Model) { $claudeArgs += @('--model', $Model) }
 
+# Project settings are ignored until the folder is trusted interactively, so pass the
+# allow/deny rules from .claude/settings.json explicitly on the command line.
+$perm = (Get-Content (Join-Path $RepoPath '.claude\settings.json') -Raw | ConvertFrom-Json).permissions
+if ($perm.allow) { $claudeArgs += '--allowedTools'; $claudeArgs += @($perm.allow | ForEach-Object { '"' + $_ + '"' }) }
+if ($perm.deny) { $claudeArgs += '--disallowedTools'; $claudeArgs += @($perm.deny | ForEach-Object { '"' + $_ + '"' }) }
+
+if (-not $env:CLAUDE_CODE_OAUTH_TOKEN) {
+  Log 'Warning: CLAUDE_CODE_OAUTH_TOKEN is not set; relying on the interactive login, which expires. Run: claude setup-token'
+}
+
 Log "Starting Claude (max $MaxTurns turns, timeout $TimeoutMinutes min)"
 $proc = Start-Process -FilePath $claude -ArgumentList $claudeArgs -RedirectStandardInput $prompt `
   -RedirectStandardOutput $outFile -RedirectStandardError $errFile -NoNewWindow -PassThru
+$null = $proc.Handle  # cache the handle so ExitCode is available after exit (PowerShell 5.1 quirk)
 if (-not $proc.WaitForExit($TimeoutMinutes * 60 * 1000)) {
   Log 'Claude timed out; stopping it.'
   Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
 }
 Log "Claude exited with code $($proc.ExitCode)"
-Get-Content $outFile -ErrorAction SilentlyContinue | ForEach-Object { Add-Content -Path $log -Value "    $_" -Encoding UTF8 }
+Get-Content $outFile, $errFile -ErrorAction SilentlyContinue | ForEach-Object { Add-Content -Path $log -Value "    $_" -Encoding UTF8 }
 
 # --- Verify and push -------------------------------------------------------
 $after = Get-Out 'git rev-parse HEAD'
