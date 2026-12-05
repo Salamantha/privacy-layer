@@ -30,5 +30,6 @@ When started by `scripts/agent/run-agent.ps1`:
 2. Implement it, add or adjust tests, and run `npm run check` until it passes.
 3. Tick the task (`- [x]`) and add any follow-up tasks you discovered at a sensible position.
 4. Commit with a Conventional Commits message (`feat: …`, `fix: …`, `test: …`, `docs: …`, `refactor: …`, `chore: …`). One focused commit, or two at most.
+   Don't add `Co-Authored-By` or other attribution trailers.
 5. Do **not** push; the runner pushes. Never rewrite history or force anything.
 6. If `npm run check` fails at the start, fixing that is the task for this run.

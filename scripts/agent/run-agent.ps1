@@ -94,6 +94,8 @@ $outFile = Join-Path $logDir "claude-$stamp.out.txt"
 $errFile = Join-Path $logDir "claude-$stamp.err.txt"
 $claudeArgs = @('-p', '--permission-mode', 'acceptEdits', '--max-turns', "$MaxTurns", '--output-format', 'text')
 if ($Model) { $claudeArgs += @('--model', $Model) }
+# Commits are authored by the repo owner only: no Co-Authored-By trailer.
+$claudeArgs += @('--settings', (Join-Path $PSScriptRoot 'agent-settings.json'))
 
 # Project settings are ignored until the folder is trusted interactively, so pass the
 # allow/deny rules from .claude/settings.json explicitly on the command line.
