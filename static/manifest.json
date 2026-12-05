@@ -1,0 +1,23 @@
+{
+  "manifest_version": 3,
+  "name": "Privacy Layer",
+  "version": "0.1.0",
+  "description": "Hide feed posts, videos and repos that match your own filters. Runs entirely on your device.",
+  "permissions": ["storage"],
+  "background": { "service_worker": "background.js" },
+  "action": { "default_popup": "popup.html", "default_title": "Privacy Layer" },
+  "options_page": "options.html",
+  "content_scripts": [
+    {
+      "matches": ["http://*/*", "https://*/*"],
+      "js": ["content.js"],
+      "run_at": "document_idle"
+    }
+  ],
+  "commands": {
+    "toggle-pause": {
+      "suggested_key": { "default": "Alt+Shift+P" },
+      "description": "Pause or resume all filtering"
+    }
+  }
+}

@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Privacy Layer</title>
+    <style>
+      body { width: 260px; margin: 0; padding: 12px; font: 13px/1.4 system-ui, sans-serif; }
+      h1 { font-size: 15px; margin: 0 0 8px; }
+      ul { list-style: none; padding: 0; margin: 8px 0; }
+      li { padding: 3px 0; }
+      label { display: flex; gap: 6px; align-items: center; }
+      #count { color: #666; margin: 4px 0 8px; }
+      button { width: 100%; padding: 6px; }
+    </style>
+  </head>
+  <body>
+    <h1>Privacy Layer</h1>
+    <div id="count"></div>
+    <label><input type="checkbox" id="paused" /> Pause all filtering</label>
+    <ul id="profiles"></ul>
+    <button id="options" type="button">Edit filters…</button>
+    <script src="popup.js"></script>
+  </body>
+</html>

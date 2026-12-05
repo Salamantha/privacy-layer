@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <title>Privacy Layer · Filters</title>
+    <style>
+      body { max-width: 760px; margin: 24px auto; padding: 0 16px; font: 14px/1.5 system-ui, sans-serif; }
+      .profile { border: 1px solid #ddd; border-radius: 10px; padding: 12px 16px; margin: 12px 0; }
+      .row { display: flex; gap: 12px; align-items: center; flex-wrap: wrap; margin-bottom: 8px; }
+      .row input[type='text'] { flex: 1; }
+      .cols { display: grid; grid-template-columns: 1fr 2fr; gap: 12px; }
+      textarea { width: 100%; min-height: 110px; font-family: ui-monospace, monospace; box-sizing: border-box; }
+      small { color: #666; }
+      #status { margin-left: 12px; }
+    </style>
+  </head>
+  <body>
+    <h1>Filters</h1>
+    <p>
+      Each profile hides, collapses or blurs posts whose text matches one of its rules. Everything runs locally in your
+      browser; nothing is sent anywhere.
+    </p>
+    <label><input type="checkbox" id="generic" /> Also filter generic articles on sites without built-in support</label>
+
+    <div id="profiles"></div>
+
+    <button id="add" type="button">Add profile</button>
+    <button id="save" type="button">Save</button>
+    <span id="status"></span>
+
+    <template id="profile-template">
+      <section class="profile">
+        <div class="row">
+          <input type="text" data-field="name" aria-label="Profile name" />
+          <label><input type="checkbox" data-field="enabled" /> Enabled</label>
+          <select data-field="action" aria-label="Action">
+            <option value="hide">Hide</option>
+            <option value="collapse">Collapse</option>
+            <option value="blur">Blur</option>
+          </select>
+          <button type="button" data-field="delete">Delete</button>
+        </div>
+        <div class="cols">
+          <label>Sites <small>(one per line, empty = all)</small><textarea data-field="sites"></textarea></label>
+          <label
+            >Rules <small>(one per line, /regex/ allowed, # comments)</small><textarea data-field="rules"></textarea
+          ></label>
+        </div>
+      </section>
+    </template>
+    <script src="options.js"></script>
+  </body>
+</html>

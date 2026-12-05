@@ -1,0 +1,8 @@
+node_modules/
+dist/
+coverage/
+*.log
+.agent-logs/
+.claude/settings.local.json
+.DS_Store
+Thumbs.db

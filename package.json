@@ -1,0 +1,21 @@
+{
+  "name": "privacy-layer",
+  "version": "0.1.0",
+  "private": true,
+  "description": "A client-side privacy layer: hide feed posts, videos and repos that match your own filters.",
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "watch": "node build.mjs --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "check": "npm run typecheck && npm test && npm run build"
+  },
+  "devDependencies": {
+    "@types/chrome": "^0.3.10",
+    "esbuild": "^0.28.2",
+    "happy-dom": "^21.0.4",
+    "typescript": "^7.0.2",
+    "vitest": "^4.1.12"
+  }
+}
