@@ -29,7 +29,8 @@ When started by `scripts/agent/run-agent.ps1`:
 1. Take the **first unchecked** task in TASKS.md. If it is too big for one session (roughly 300 changed lines), split it into smaller tasks in TASKS.md, do the first part, and say so.
 2. Implement it, add or adjust tests, and run `npm run check` until it passes.
 3. Tick the task (`- [x]`) and add any follow-up tasks you discovered at a sensible position.
-4. Commit with a Conventional Commits message (`feat: …`, `fix: …`, `test: …`, `docs: …`, `refactor: …`, `chore: …`). One focused commit, or two at most.
+4. Commit with a Conventional Commits message (`feat: …`, `fix: …`, `test: …`, `docs: …`, `refactor: …`, `chore: …`). Use one commit per task, or a few logical commits when a task naturally splits (refactor, feature, docs). Each commit must pass `npm run check`. No filler commits.
+   The run prompt says how many tasks (1–3) to do; repeat steps 1–4 for each.
    Don't add `Co-Authored-By` or other attribution trailers.
 5. Do **not** push; the runner pushes. Never rewrite history or force anything.
 6. If `npm run check` fails at the start, fixing that is the task for this run.

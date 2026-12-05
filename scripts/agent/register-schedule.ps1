@@ -36,7 +36,7 @@ $trigger = New-ScheduledTaskTrigger -Daily -DaysInterval $EveryDays -At $firstRu
 # StartWhenAvailable: if the PC was off or asleep at the scheduled time, run as soon as possible afterwards.
 $settings = New-ScheduledTaskSettingsSet -StartWhenAvailable -RunOnlyIfNetworkAvailable `
   -AllowStartIfOnBatteries -DontStopIfGoingOnBatteries `
-  -ExecutionTimeLimit (New-TimeSpan -Hours 1) -MultipleInstances IgnoreNew
+  -ExecutionTimeLimit (New-TimeSpan -Hours 2) -MultipleInstances IgnoreNew
 
 # Interactive: runs only while you are logged in, so no password is stored.
 $principal = New-ScheduledTaskPrincipal -UserId "$env:USERDOMAIN\$env:USERNAME" -LogonType Interactive -RunLevel Limited

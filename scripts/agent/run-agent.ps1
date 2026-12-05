@@ -1,7 +1,7 @@
 <#
 .SYNOPSIS
-  One unattended Claude Code work session on this repo: pull, let Claude do the next task in TASKS.md,
-  verify with `npm run check`, then push to origin/main.
+  One unattended Claude Code work session on this repo: pull, let Claude do the next 1-3 tasks in TASKS.md
+  (random per run unless -Tasks is given), verify with `npm run check`, then push to origin/main.
 
 .EXAMPLE
   powershell -ExecutionPolicy Bypass -File scripts\agent\run-agent.ps1            # full run
@@ -9,8 +9,9 @@
 #>
 param(
   [string]$RepoPath = (Resolve-Path (Join-Path $PSScriptRoot '..\..')).Path,
-  [int]$MaxTurns = 80,
-  [int]$TimeoutMinutes = 50,
+  [int]$Tasks = 0,           # 0 = random: 1 (40%), 2 (35%) or 3 (25%)
+  [int]$MaxTurns = 0,        # 0 = scaled to the number of tasks
+  [int]$TimeoutMinutes = 0,  # 0 = scaled to the number of tasks
   [string]$Model = '',
   [switch]$NoPush
 )
@@ -89,7 +90,17 @@ if (-not (Test-Path (Join-Path $RepoPath 'node_modules'))) { Run 'npm ci' | Out-
 $before = Get-Out 'git rev-parse HEAD'
 
 # --- Claude session --------------------------------------------------------
-$prompt = Join-Path $PSScriptRoot 'prompt.md'
+if ($Tasks -le 0) {
+  $roll = Get-Random -Minimum 0 -Maximum 100
+  $Tasks = if ($roll -lt 40) { 1 } elseif ($roll -lt 75) { 2 } else { 3 }
+}
+if ($MaxTurns -le 0) { $MaxTurns = 40 + 40 * $Tasks }
+if ($TimeoutMinutes -le 0) { $TimeoutMinutes = [Math]::Min(100, 20 + 25 * $Tasks) }
+Log "This run: up to $Tasks task(s)"
+
+$prompt = Join-Path $logDir "prompt-$stamp.md"
+$template = Get-Content (Join-Path $PSScriptRoot 'prompt.md') -Raw
+Set-Content -Path $prompt -Value $template.Replace('{{TASKS}}', "$Tasks") -Encoding ASCII -NoNewline
 $outFile = Join-Path $logDir "claude-$stamp.out.txt"
 $errFile = Join-Path $logDir "claude-$stamp.err.txt"
 $claudeArgs = @('-p', '--permission-mode', 'acceptEdits', '--max-turns', "$MaxTurns", '--output-format', 'text')
