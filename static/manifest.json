@@ -3,9 +3,22 @@
   "name": "Privacy Layer",
   "version": "0.1.0",
   "description": "Hide feed posts, videos and repos that match your own filters. Runs entirely on your device.",
+  "icons": {
+    "16": "icons/icon-16.png",
+    "32": "icons/icon-32.png",
+    "48": "icons/icon-48.png",
+    "128": "icons/icon-128.png"
+  },
   "permissions": ["storage"],
   "background": { "service_worker": "background.js" },
-  "action": { "default_popup": "popup.html", "default_title": "Privacy Layer" },
+  "action": {
+    "default_popup": "popup.html",
+    "default_title": "Privacy Layer",
+    "default_icon": {
+      "16": "icons/icon-16.png",
+      "32": "icons/icon-32.png"
+    }
+  },
   "options_page": "options.html",
   "content_scripts": [
     {

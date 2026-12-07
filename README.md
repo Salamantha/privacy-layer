@@ -44,9 +44,9 @@ Hiding content inside native apps such as the Instagram app is not planned. It w
 ```
 src/core/       platform-independent engine: rules, matching, settings, site adapters, DOM actions
 src/extension/  browser-extension glue: content script, background worker, popup, options
-static/         manifest and HTML
+static/         manifest, HTML and icons (static/icons/, generated)
 tests/          vitest unit tests (happy-dom for DOM tests)
-scripts/agent/  scheduled Claude Code runs that work through TASKS.md
+scripts/        icon generator; scripts/agent/ has the scheduled Claude Code runs that work through TASKS.md
 .github/        CI workflow (npm ci + npm run check on Node 22)
 ```
 
@@ -59,3 +59,4 @@ scripts/agent/  scheduled Claude Code runs that work through TASKS.md
 | `npm test`          | unit tests                        |
 | `npm run typecheck` | TypeScript, no emit               |
 | `npm run check`     | all of the above; CI runs this    |
+| `npm run icons`     | regenerate `static/icons/` (SVG + 16/32/48/128 PNG) from `scripts/generate-icons.mjs` |
