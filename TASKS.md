@@ -6,7 +6,8 @@ Reorder this list to change priorities.
 ## Now
 
 - [x] Add a GitHub Actions workflow (`.github/workflows/ci.yml`) that runs `npm ci` and `npm run check` on push and pull request (Node 22).
-- [ ] Confirm the first CI run on GitHub is green (lockfile installs cleanly with `npm ci` on Linux) and add a CI status badge to README.md.
+- [x] Add a CI status badge to README.md (the lockfile includes the Linux native packages `npm ci` needs, e.g. `@rollup/rollup-linux-x64-gnu` and `@esbuild/linux-x64`).
+- Note for a human: check that the CI run on GitHub is green. The scheduled agent can't query GitHub Actions (`gh` isn't permitted in unattended runs).
 - [ ] Add extension icons (16/32/48/128 PNG, generated from a simple SVG shield/veil in `static/icons/`) and reference them in the manifest.
 - [ ] Options page: show rule errors inline next to the profile that has them, instead of one status line.
 - [ ] Options page: per-rule toggles for "case sensitive" and "whole word" (extend the line format, e.g. a `!cs` suffix, or add a small rule editor; document the choice).

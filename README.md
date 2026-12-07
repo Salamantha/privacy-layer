@@ -1,5 +1,7 @@
 # Privacy Layer
 
+[![CI](https://github.com/Salamantha/privacy-layer/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/Salamantha/privacy-layer/actions/workflows/ci.yml)
+
 A client-side content filter for your feeds. Pick what you don't want to see, and Privacy Layer hides it, collapses it, or blurs it on the sites you use.
 
 - **Not interested in a topic?** Your Instagram, YouTube or Reddit feed is full of Dune posts. Add a "Dune" profile and they disappear.
