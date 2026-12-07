@@ -44,7 +44,10 @@ function Get-Out([string]$CommandLine) {
 }
 
 function Find-Claude {
-  $cmd = Get-Command claude -ErrorAction SilentlyContinue
+  # Only real executables or .cmd shims: Start-Process cannot launch npm's claude.ps1 wrapper.
+  $cmd = Get-Command claude -CommandType Application -All -ErrorAction SilentlyContinue |
+    Where-Object { $_.Source -match '\.(exe|cmd)$' } |
+    Sort-Object { if ($_.Source -match '\.exe$') { 0 } else { 1 } } | Select-Object -First 1
   if ($cmd) { return $cmd.Source }
   # Fall back to the binary bundled with the newest VS Code extension.
   $best = Get-ChildItem (Join-Path $env:USERPROFILE '.vscode\extensions') -Directory -Filter 'anthropic.claude-code-*' -ErrorAction SilentlyContinue |
@@ -124,7 +127,7 @@ $proc = Start-Process -FilePath $claude -ArgumentList $claudeArgs -RedirectStand
 $null = $proc.Handle  # cache the handle so ExitCode is available after exit (PowerShell 5.1 quirk)
 if (-not $proc.WaitForExit($TimeoutMinutes * 60 * 1000)) {
   Log 'Claude timed out; stopping it.'
-  Stop-Process -Id $proc.Id -Force -ErrorAction SilentlyContinue
+  cmd /c "taskkill /T /F /PID $($proc.Id) >nul 2>&1"  # whole tree: a .cmd shim starts node as a child
 }
 Log "Claude exited with code $($proc.ExitCode)"
 Get-Content $outFile, $errFile -ErrorAction SilentlyContinue | ForEach-Object { Add-Content -Path $log -Value "    $_" -Encoding UTF8 }
@@ -137,7 +140,10 @@ $ahead = 0
 if ($hasRemote) { $ahead = [int](Get-Out 'git rev-list --count origin/main..HEAD') }
 elseif ($after -ne $before) { $ahead = 1 }
 
-if ($ahead -eq 0) { Write-Summary 'no-commits'; exit 0 }
+if ($ahead -eq 0) {
+  if ($proc.ExitCode -ne 0) { Write-Summary "claude-failed (exit '$($proc.ExitCode)', see $errFile)"; exit 1 }
+  Write-Summary 'no-commits'; exit 0
+}
 
 Log "$ahead commit(s) to publish. Verifying with npm run check."
 if ((Run 'npm run check') -ne 0) { Log 'Check FAILED: not pushing. The next run will fix it first.'; Write-Summary 'check-failed'; exit 1 }
