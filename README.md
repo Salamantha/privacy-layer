@@ -16,7 +16,7 @@ Early stage. Desktop browser extension (Chrome, Edge, Brave and other Chromium b
 - keyword, phrase and regex rules (unicode-aware whole-word matching)
 - profiles with their own action (hide / collapse / blur) and site scope
 - built-in support for Instagram, X, Reddit, YouTube, GitHub and LinkedIn, plus an opt-in generic mode for other sites
-- a popup with per-page counts and a global pause, and an options page for editing filters
+- a popup with per-page counts and a global pause (the toolbar icon turns grey while paused), and an options page for editing filters
 
 See [TASKS.md](TASKS.md) for the roadmap.
 
@@ -59,4 +59,4 @@ scripts/        icon generator; scripts/agent/ has the scheduled Claude Code run
 | `npm test`          | unit tests                        |
 | `npm run typecheck` | TypeScript, no emit               |
 | `npm run check`     | all of the above; CI runs this    |
-| `npm run icons`     | regenerate `static/icons/` (SVG + 16/32/48/128 PNG) from `scripts/generate-icons.mjs` |
+| `npm run icons`     | regenerate `static/icons/` (SVG, 16/32/48/128 PNG, grey 16/32 "paused" PNG) from `scripts/generate-icons.mjs` |

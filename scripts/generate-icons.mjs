@@ -6,6 +6,10 @@
 // Node (point-in-polygon with 4x4 supersampling, PNG via node:zlib) so no
 // image dependencies are needed.
 //
+// A grey "paused" variant (icon-paused-*.png) is also written at the toolbar
+// sizes; the background worker switches to it with chrome.action.setIcon
+// while filtering is paused.
+//
 // Usage: node scripts/generate-icons.mjs
 
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -14,7 +18,9 @@ import { deflateSync } from 'node:zlib';
 const OUT = 'static/icons';
 const SIZES = [16, 32, 48, 128];
 const VIEW = 128;
+const PAUSED_SIZES = [16, 32];
 const SHIELD_COLOR = [0x4f, 0x46, 0xe5]; // indigo
+const PAUSED_COLOR = [0x9c, 0xa3, 0xaf]; // grey
 const VEIL_COLOR = [0xff, 0xff, 0xff];
 
 // Shield outline in a 128x128 viewBox.
@@ -59,7 +65,7 @@ function inVeil(x, y) {
   return (x - cx) ** 2 + (y - VEIL.cy) ** 2 <= VEIL.r ** 2;
 }
 
-function render(size) {
+function render(size, shieldColor = SHIELD_COLOR) {
   const ss = 4;
   const px = Buffer.alloc(size * size * 4);
   for (let py = 0; py < size; py++) {
@@ -81,7 +87,7 @@ function render(size) {
       const o = (py * size + pxi) * 4;
       if (covered === 0) continue;
       for (let c = 0; c < 3; c++) {
-        px[o + c] = Math.round((SHIELD_COLOR[c] * shieldHits + VEIL_COLOR[c] * veilHits) / covered);
+        px[o + c] = Math.round((shieldColor[c] * shieldHits + VEIL_COLOR[c] * veilHits) / covered);
       }
       px[o + 3] = Math.round((255 * covered) / total);
     }
@@ -143,4 +149,7 @@ writeFileSync(`${OUT}/icon.svg`, svg);
 for (const size of SIZES) {
   writeFileSync(`${OUT}/icon-${size}.png`, render(size));
 }
-console.log(`Wrote ${OUT}/icon.svg and ${SIZES.length} PNGs`);
+for (const size of PAUSED_SIZES) {
+  writeFileSync(`${OUT}/icon-paused-${size}.png`, render(size, PAUSED_COLOR));
+}
+console.log(`Wrote ${OUT}/icon.svg, ${SIZES.length} PNGs and ${PAUSED_SIZES.length} paused PNGs`);
