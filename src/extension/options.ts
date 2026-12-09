@@ -1,4 +1,4 @@
-import { compileProfiles } from '../core/matcher';
+import { validateProfiles, type ProfileRuleError } from '../core/matcher';
 import { formatRuleLines, normalizeHost, parseRuleLines } from '../core/settings';
 import type { FilterAction, Profile, Settings } from '../core/types';
 import { loadSettings, saveSettings } from './storage';
@@ -49,6 +49,24 @@ function readForm(): Settings {
   return { ...settings, genericSites: genericInput.checked, profiles };
 }
 
+/** Lists each profile's invalid rules inside that profile's box; `errorsByProfile` is aligned with the form. */
+function showErrors(errorsByProfile: readonly ProfileRuleError[][]): void {
+  [...container.children].forEach((node, index) => {
+    const el = node as HTMLElement;
+    const errors = errorsByProfile[index] ?? [];
+    el.classList.toggle('has-errors', errors.length > 0);
+    field<HTMLUListElement>(el, 'errors').replaceChildren(
+      ...errors.map((error) => {
+        const item = document.createElement('li');
+        const pattern = document.createElement('code');
+        pattern.textContent = error.pattern;
+        item.append(pattern, `: ${error.message}`);
+        return item;
+      }),
+    );
+  });
+}
+
 document.getElementById('add')!.addEventListener('click', () => {
   const profile: Profile = {
     id: `profile-${Date.now()}`,
@@ -63,9 +81,12 @@ document.getElementById('add')!.addEventListener('click', () => {
 
 document.getElementById('save')!.addEventListener('click', async () => {
   const next = readForm();
-  const { errors } = compileProfiles(next.profiles);
-  if (errors.length) {
-    status.textContent = `Invalid rule: ${errors.map((e) => e.message).join('; ')}`;
+  const errorsByProfile = validateProfiles(next.profiles);
+  showErrors(errorsByProfile);
+  const errorCount = errorsByProfile.flat().length;
+  if (errorCount) {
+    status.textContent = `Not saved: ${errorCount} invalid rule${errorCount === 1 ? '' : 's'}, marked in red.`;
+    container.querySelector('.has-errors')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
     return;
   }
   settings = next;

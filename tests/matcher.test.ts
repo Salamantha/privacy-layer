@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { compileProfiles, ruleToRegExp } from '../src/core/matcher';
+import { compileProfiles, ruleToRegExp, validateProfiles } from '../src/core/matcher';
 import type { FilterRule, Profile } from '../src/core/types';
 
 const rule = (pattern: string, extra: Partial<FilterRule> = {}): FilterRule => ({
@@ -78,5 +78,21 @@ describe('compileProfiles', () => {
     ]);
     expect(matcher.match('dune on arrakis')?.profileId).toBe('hard');
     expect(matcher.match('only dune')?.action).toBe('blur');
+  });
+});
+
+describe('validateProfiles', () => {
+  it('returns errors aligned with the profiles, including disabled ones', () => {
+    const errors = validateProfiles([
+      profile([rule('dune')], { id: 'ok' }),
+      profile([rule('(', { mode: 'regex' }), rule('arrakis'), rule('[', { mode: 'regex' })], { id: 'bad', enabled: false }),
+      profile([], { id: 'empty' }),
+    ]);
+    expect(errors).toHaveLength(3);
+    expect(errors[0]).toEqual([]);
+    expect(errors[1]?.map((e) => e.pattern)).toEqual(['(', '[']);
+    expect(errors[1]?.[0]?.profileId).toBe('bad');
+    expect(errors[1]?.[0]?.message).toBeTruthy();
+    expect(errors[2]).toEqual([]);
   });
 });

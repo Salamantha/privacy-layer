@@ -84,3 +84,25 @@ export function compileProfiles(profiles: readonly Profile[]): { matcher: Matche
 
   return { matcher: new Matcher(compiled), errors };
 }
+
+export interface ProfileRuleError extends RuleError {
+  pattern: string;
+}
+
+/**
+ * Validates every rule of every profile, including disabled ones, so a profile
+ * can't be saved with a rule that would silently be skipped once it is enabled.
+ * The result is aligned with `profiles`: entry i holds the errors of profiles[i].
+ */
+export function validateProfiles(profiles: readonly Profile[]): ProfileRuleError[][] {
+  return profiles.map((profile) =>
+    profile.rules.flatMap((rule) => {
+      try {
+        ruleToRegExp(rule);
+        return [];
+      } catch (err) {
+        return [{ profileId: profile.id, ruleId: rule.id, pattern: rule.pattern, message: (err as Error).message }];
+      }
+    }),
+  );
+}
