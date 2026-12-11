@@ -7,6 +7,7 @@ import {
   parseRuleLines,
   profilesForHost,
 } from '../src/core/settings';
+import { ruleToRegExp } from '../src/core/matcher';
 import { adapterForHost } from '../src/core/sites';
 
 describe('normalizeSettings', () => {
@@ -53,5 +54,45 @@ describe('rule lines', () => {
     const rules = parseRuleLines('# comment\ndune\n\n/^personal-/\n');
     expect(rules.map((r) => r.mode)).toEqual(['keyword', 'regex']);
     expect(formatRuleLines(rules)).toBe('dune\n/^personal-/');
+  });
+
+  it('parses !cs and !partial suffixes in any order and case', () => {
+    const rules = parseRuleLines('Dune !cs\ndune !partial\nDune !partial !CS\n/^Personal-/ !cs\n/x/ !partial');
+    expect(rules.map(({ pattern, mode, caseSensitive, wholeWord }) => ({ pattern, mode, caseSensitive, wholeWord }))).toEqual([
+      { pattern: 'Dune', mode: 'keyword', caseSensitive: true, wholeWord: undefined },
+      { pattern: 'dune', mode: 'keyword', caseSensitive: undefined, wholeWord: false },
+      { pattern: 'Dune', mode: 'keyword', caseSensitive: true, wholeWord: false },
+      { pattern: '^Personal-', mode: 'regex', caseSensitive: true, wholeWord: undefined },
+      { pattern: 'x', mode: 'regex', caseSensitive: undefined, wholeWord: undefined },
+    ]);
+  });
+
+  it('keeps flag-like text that is not a whitespace-separated suffix', () => {
+    const rules = parseRuleLines('!cs\nwow!cs\nhello !csx');
+    expect(rules.map((r) => [r.pattern, r.caseSensitive])).toEqual([
+      ['!cs', undefined],
+      ['wow!cs', undefined],
+      ['hello !csx', undefined],
+    ]);
+  });
+
+  it('applies the parsed options when matching', () => {
+    const [cs, partial] = parseRuleLines('Dune !cs\ndune !partial');
+    expect(ruleToRegExp(cs!).test('Dune part two')).toBe(true);
+    expect(ruleToRegExp(cs!).test('dune part two')).toBe(false);
+    expect(ruleToRegExp(partial!).test('Dunebuggy')).toBe(true);
+    expect(ruleToRegExp(parseRuleLines('dune')[0]!).test('Dunebuggy')).toBe(false);
+  });
+
+  it('round-trips rule options through the line format', () => {
+    const text = 'Dune !cs\narrakis !partial\nAtreides !cs !partial\n/^Personal-/ !cs\nplain';
+    expect(formatRuleLines(parseRuleLines(text))).toBe(text);
+    // Rules from storage carry explicit defaults; those produce no suffix.
+    expect(
+      formatRuleLines([
+        { id: 'a', pattern: 'x', mode: 'keyword', caseSensitive: false, wholeWord: true, enabled: true },
+        { id: 'b', pattern: 'y', mode: 'regex', caseSensitive: false, wholeWord: false, enabled: true },
+      ]),
+    ).toBe('x\n/y/');
   });
 });

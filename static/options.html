@@ -12,6 +12,7 @@
       textarea { width: 100%; min-height: 110px; font-family: ui-monospace, monospace; box-sizing: border-box; }
       small { color: #666; }
       #status { margin-left: 12px; }
+      .hint { margin: 4px 0 0; }
       .errors { color: #b91c1c; margin: 8px 0 0; padding-left: 20px; }
       .errors:empty { display: none; }
       .profile.has-errors { border-color: #b91c1c; }
@@ -50,6 +51,12 @@
             >Rules <small>(one per line, /regex/ allowed, # comments)</small><textarea data-field="rules"></textarea
           ></label>
         </div>
+        <p class="hint">
+          <small
+            >Add <code>!cs</code> after a rule to make it case sensitive, and <code>!partial</code> to also match
+            inside longer words (keywords only), e.g. <code>Dune !cs</code> or <code>arrak !partial</code>.</small
+          >
+        </p>
         <ul class="errors" data-field="errors" role="alert"></ul>
       </section>
     </template>

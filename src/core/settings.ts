@@ -101,26 +101,53 @@ export function profilesForHost(settings: Settings, hostname: string): Profile[]
   );
 }
 
+/** A whitespace-separated option suffix at the end of a rule line: `!cs` or `!partial`. */
+const TRAILING_FLAG = /\s+!(cs|partial)$/i;
+
 /**
  * Parses the one-rule-per-line text format used by the options page.
  * Blank lines and lines starting with # are ignored; /pattern/ is a regex rule.
+ * Optional suffixes, separated by whitespace and in any order:
+ * - `!cs`: case sensitive
+ * - `!partial`: keywords also match inside longer words (ignored for regexes)
+ * A line that is only a flag (e.g. `!cs`) is a plain keyword.
  */
 export function parseRuleLines(text: string): FilterRule[] {
   const rules: FilterRule[] = [];
   for (const rawLine of text.split(/\r?\n/)) {
-    const line = rawLine.trim();
+    let line = rawLine.trim();
     if (!line || line.startsWith('#')) continue;
+
+    let caseSensitive = false;
+    let partial = false;
+    for (let flag = TRAILING_FLAG.exec(line); flag; flag = TRAILING_FLAG.exec(line)) {
+      if (flag[1]!.toLowerCase() === 'cs') caseSensitive = true;
+      else partial = true;
+      line = line.slice(0, flag.index);
+    }
+
     const regex = /^\/(.+)\/$/.exec(line);
-    rules.push({
+    const rule: FilterRule = {
       id: `rule-${rules.length}`,
       pattern: regex ? regex[1]! : line,
       mode: regex ? 'regex' : 'keyword',
       enabled: true,
-    });
+    };
+    if (caseSensitive) rule.caseSensitive = true;
+    if (partial && !regex) rule.wholeWord = false;
+    rules.push(rule);
   }
   return rules;
 }
 
+/** Inverse of parseRuleLines: one line per rule, with `!cs` / `!partial` suffixes where they apply. */
 export function formatRuleLines(rules: readonly FilterRule[]): string {
-  return rules.map((r) => (r.mode === 'regex' ? `/${r.pattern}/` : r.pattern)).join('\n');
+  return rules
+    .map((r) => {
+      let line = r.mode === 'regex' ? `/${r.pattern}/` : r.pattern;
+      if (r.caseSensitive) line += ' !cs';
+      if (r.mode === 'keyword' && r.wholeWord === false) line += ' !partial';
+      return line;
+    })
+    .join('\n');
 }
