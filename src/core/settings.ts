@@ -101,8 +101,8 @@ export function profilesForHost(settings: Settings, hostname: string): Profile[]
   );
 }
 
-/** A whitespace-separated option suffix at the end of a rule line: `!cs` or `!partial`. */
-const TRAILING_FLAG = /\s+!(cs|partial)$/i;
+/** A whitespace-separated option suffix at the end of a rule line: `!cs`, `!partial` or `!off`. */
+const TRAILING_FLAG = /\s+!(cs|partial|off)$/i;
 
 /**
  * Parses the one-rule-per-line text format used by the options page.
@@ -110,6 +110,7 @@ const TRAILING_FLAG = /\s+!(cs|partial)$/i;
  * Optional suffixes, separated by whitespace and in any order:
  * - `!cs`: case sensitive
  * - `!partial`: keywords also match inside longer words (ignored for regexes)
+ * - `!off`: the rule is kept but disabled (`enabled: false`)
  * A line that is only a flag (e.g. `!cs`) is a plain keyword.
  */
 export function parseRuleLines(text: string): FilterRule[] {
@@ -120,9 +121,12 @@ export function parseRuleLines(text: string): FilterRule[] {
 
     let caseSensitive = false;
     let partial = false;
+    let enabled = true;
     for (let flag = TRAILING_FLAG.exec(line); flag; flag = TRAILING_FLAG.exec(line)) {
-      if (flag[1]!.toLowerCase() === 'cs') caseSensitive = true;
-      else partial = true;
+      const name = flag[1]!.toLowerCase();
+      if (name === 'cs') caseSensitive = true;
+      else if (name === 'partial') partial = true;
+      else enabled = false;
       line = line.slice(0, flag.index);
     }
 
@@ -131,7 +135,7 @@ export function parseRuleLines(text: string): FilterRule[] {
       id: `rule-${rules.length}`,
       pattern: regex ? regex[1]! : line,
       mode: regex ? 'regex' : 'keyword',
-      enabled: true,
+      enabled,
     };
     if (caseSensitive) rule.caseSensitive = true;
     if (partial && !regex) rule.wholeWord = false;
@@ -140,13 +144,14 @@ export function parseRuleLines(text: string): FilterRule[] {
   return rules;
 }
 
-/** Inverse of parseRuleLines: one line per rule, with `!cs` / `!partial` suffixes where they apply. */
+/** Inverse of parseRuleLines: one line per rule, with `!cs` / `!partial` / `!off` suffixes where they apply. */
 export function formatRuleLines(rules: readonly FilterRule[]): string {
   return rules
     .map((r) => {
       let line = r.mode === 'regex' ? `/${r.pattern}/` : r.pattern;
       if (r.caseSensitive) line += ' !cs';
       if (r.mode === 'keyword' && r.wholeWord === false) line += ' !partial';
+      if (!r.enabled) line += ' !off';
       return line;
     })
     .join('\n');

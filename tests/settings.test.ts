@@ -84,6 +84,21 @@ describe('rule lines', () => {
     expect(ruleToRegExp(parseRuleLines('dune')[0]!).test('Dunebuggy')).toBe(false);
   });
 
+  it('parses !off as a disabled rule and keeps it through a save', () => {
+    const rules = parseRuleLines('dune !off\nArrakis !OFF !cs\n/^x/ !off\nplain\n!off');
+    expect(rules.map((r) => [r.pattern, r.enabled, r.caseSensitive])).toEqual([
+      ['dune', false, undefined],
+      ['Arrakis', false, true],
+      ['^x', false, undefined],
+      ['plain', true, undefined],
+      ['!off', true, undefined],
+    ]);
+    expect(formatRuleLines(rules)).toBe('dune !off\nArrakis !cs !off\n/^x/ !off\nplain\n!off');
+    expect(formatRuleLines([{ id: 'a', pattern: 'dune', mode: 'keyword', wholeWord: false, enabled: false }])).toBe(
+      'dune !partial !off',
+    );
+  });
+
   it('round-trips rule options through the line format', () => {
     const text = 'Dune !cs\narrakis !partial\nAtreides !cs !partial\n/^Personal-/ !cs\nplain';
     expect(formatRuleLines(parseRuleLines(text))).toBe(text);
