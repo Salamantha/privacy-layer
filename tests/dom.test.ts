@@ -1,6 +1,14 @@
 // @vitest-environment happy-dom
-import { beforeEach, describe, expect, it } from 'vitest';
-import { ATTR, clearAll, EMPTY_SUMMARY, sameSummary, scan } from '../src/core/dom';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+import {
+  ATTR,
+  clearAll,
+  EMPTY_SUMMARY,
+  itemsAffectedBy,
+  sameSummary,
+  scan,
+  scanMutations,
+} from '../src/core/dom';
 import { compileProfiles } from '../src/core/matcher';
 import { parseRuleLines } from '../src/core/settings';
 import type { FilterAction } from '../src/core/types';
@@ -76,6 +84,73 @@ describe('scan', () => {
     clearAll(document);
     expect(document.querySelectorAll(`[${ATTR}]`)).toHaveLength(0);
     expect(document.querySelectorAll('.privacy-layer-placeholder')).toHaveLength(0);
+  });
+});
+
+/** Runs `mutate` and returns the MutationObserver records it produced. */
+async function recordsOf(mutate: () => void): Promise<MutationRecord[]> {
+  const records: MutationRecord[] = [];
+  const observer = new MutationObserver((batch) => records.push(...batch));
+  observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+  mutate();
+  await new Promise((resolve) => setTimeout(resolve, 0));
+  observer.disconnect();
+  return records;
+}
+
+describe('incremental scanning', () => {
+  it('finds added items, items inside added subtrees and items whose content changed', async () => {
+    const records = await recordsOf(() => {
+      const wrapper = document.createElement('div');
+      wrapper.innerHTML = '<article id="w1">One</article><article id="w2">Two</article>';
+      document.body.append(wrapper);
+      const added = document.createElement('article');
+      added.id = 'e';
+      document.body.append(added);
+      el('b').append(' more text');
+      (el('a').firstChild as Text).data = 'Edited text';
+    });
+    const ids = [...itemsAffectedBy(records, 'article')].map((item) => item.id).sort();
+    expect(ids).toEqual(['a', 'b', 'e', 'w1', 'w2']);
+  });
+
+  it('includes enclosing items and skips items removed again', async () => {
+    document.body.innerHTML = '<article id="outer"><div><article id="inner"><p id="p">x</p></article></div></article>';
+    const records = await recordsOf(() => {
+      el('p').append(' y');
+      const gone = document.createElement('article');
+      document.body.append(gone);
+      gone.remove();
+    });
+    expect([...itemsAffectedBy(records, 'article')].map((item) => item.id).sort()).toEqual(['inner', 'outer']);
+  });
+
+  it('only matches the touched items but counts everything that is filtered', async () => {
+    const matcher = matcherFor('hide', 'dune\ncat');
+    expect(scan(document, adapter, matcher).total).toBe(2);
+
+    const spy = vi.spyOn(matcher, 'match');
+    const records = await recordsOf(() => {
+      const added = document.createElement('article');
+      added.id = 'd';
+      added.textContent = 'Dune: Part Three';
+      document.body.append(added);
+    });
+    const summary = scanMutations(document, records, adapter, matcher);
+    expect(spy).toHaveBeenCalledTimes(1);
+    expect(el('d').getAttribute(ATTR)).toBe('hide');
+    expect(summary).toEqual({ total: 3, profiles: [{ profileId: 'p', profileName: 'Dune', count: 3 }] });
+  });
+
+  it('restores an item whose text no longer matches and drops removed items from the count', async () => {
+    const matcher = matcherFor('hide', 'dune\ncat');
+    scan(document, adapter, matcher);
+    const records = await recordsOf(() => {
+      el('a').textContent = 'Nothing to see';
+      el('b').remove();
+    });
+    expect(scanMutations(document, records, adapter, matcher)).toEqual(EMPTY_SUMMARY);
+    expect(el('a').hasAttribute(ATTR)).toBe(false);
   });
 });
 

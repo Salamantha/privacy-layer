@@ -14,7 +14,9 @@ Reorder this list to change priorities.
 - [x] Options page: per-rule toggles for "case sensitive" and "whole word" (extend the line format, e.g. a `!cs` suffix, or add a small rule editor; document the choice).
 - [x] Options page: keep disabled rules (`enabled: false`) when saving. The line format can't express them yet, so they come back enabled after a save (e.g. a `!off` suffix or a leading marker).
 - [x] Popup: show which profiles matched on the current page and how often (content script keeps per-profile counts).
-- [ ] Performance: only rescan items added or changed since the last scan (track MutationObserver records) and add a test for incremental scanning.
+- [x] Performance: only rescan items added or changed since the last scan (track MutationObserver records) and add a test for incremental scanning.
+- [ ] Incremental scanning: also rescan items when matched attributes change (`alt`, `aria-label`, e.g. lazy-loaded images) by observing those attributes with an `attributeFilter`, and when an element starts matching the item selector through an attribute change (e.g. X sets `data-testid` late).
+- [ ] Collapse placeholder: update the "Hidden by Privacy Layer · <profile>" label when a different profile with the same action takes over an item (it currently keeps the old name).
 - [ ] Blur action: add an overlay label ("Blurred by Privacy Layer · click to show") so it is clear why something is blurred.
 
 ## Next

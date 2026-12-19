@@ -3,6 +3,8 @@ import type { SiteAdapter } from './sites';
 import type { MatchResult } from './types';
 
 export const ATTR = 'data-privacy-layer';
+/** Id of the profile whose action is applied, used to count matches per profile. */
+export const PROFILE_ATTR = 'data-privacy-layer-profile';
 const REVEALED = 'data-privacy-layer-revealed';
 const PLACEHOLDER_CLASS = 'privacy-layer-placeholder';
 
@@ -41,12 +43,14 @@ function reveal(el: Element): void {
 
 export function clearAction(el: Element): void {
   el.removeAttribute(ATTR);
+  el.removeAttribute(PROFILE_ATTR);
   removePlaceholder(el);
 }
 
 export function applyAction(el: Element, match: MatchResult): void {
+  if (el.getAttribute(PROFILE_ATTR) !== match.profileId) el.setAttribute(PROFILE_ATTR, match.profileId);
   if (el.getAttribute(ATTR) === match.action) return;
-  clearAction(el);
+  removePlaceholder(el);
   el.setAttribute(ATTR, match.action);
 
   if (match.action === 'collapse') {
@@ -89,31 +93,84 @@ export interface ScanSummary {
 export const EMPTY_SUMMARY: ScanSummary = { total: 0, profiles: [] };
 
 /**
- * Applies the matcher to every item on the page. Items the user revealed stay revealed;
+ * Applies the matcher to the given items. Items the user revealed stay revealed;
  * items whose text no longer matches (or rules that were removed) are restored.
- * Returns how many items are currently filtered, in total and per profile. Each item
- * counts once, towards the profile whose action was applied (the strongest match).
  */
-export function scan(root: ParentNode, adapter: SiteAdapter, matcher: Matcher): ScanSummary {
+export function scanItems(items: Iterable<Element>, matcher: Matcher): void {
+  for (const el of items) {
+    if (el.hasAttribute(REVEALED)) continue;
+    const match = matcher.size > 0 ? matcher.match(itemText(el)) : null;
+    if (match) applyAction(el, match);
+    else if (el.hasAttribute(ATTR)) clearAction(el);
+  }
+}
+
+/**
+ * Counts the items currently filtered under `root`, in total and per profile. Each item
+ * counts once, towards the profile whose action was applied (the strongest match).
+ * This only reads attributes, so it is cheap compared to matching.
+ */
+export function summarize(root: ParentNode, profileNames: ReadonlyMap<string, string>): ScanSummary {
   const byProfile = new Map<string, ProfileCount>();
   let total = 0;
-  root.querySelectorAll(adapter.itemSelector).forEach((el) => {
-    if (el.hasAttribute(REVEALED)) return;
-    const match = matcher.size > 0 ? matcher.match(itemText(el)) : null;
-    if (match) {
-      applyAction(el, match);
-      total++;
-      const entry = byProfile.get(match.profileId);
-      if (entry) entry.count++;
-      else byProfile.set(match.profileId, { profileId: match.profileId, profileName: match.profileName, count: 1 });
-    } else if (el.hasAttribute(ATTR)) {
-      clearAction(el);
-    }
+  root.querySelectorAll(`[${ATTR}][${PROFILE_ATTR}]`).forEach((el) => {
+    const profileId = el.getAttribute(PROFILE_ATTR)!;
+    total++;
+    const entry = byProfile.get(profileId);
+    if (entry) entry.count++;
+    else byProfile.set(profileId, { profileId, profileName: profileNames.get(profileId) ?? profileId, count: 1 });
   });
   const profiles = [...byProfile.values()].sort(
     (a, b) => b.count - a.count || a.profileName.localeCompare(b.profileName),
   );
   return { total, profiles };
+}
+
+/** Applies the matcher to every item on the page and returns what is filtered. */
+export function scan(root: ParentNode, adapter: SiteAdapter, matcher: Matcher): ScanSummary {
+  scanItems(root.querySelectorAll(adapter.itemSelector), matcher);
+  return summarize(root, matcher.profileNames);
+}
+
+/**
+ * The items whose content may have changed according to MutationObserver records
+ * (childList and characterData): items that were added, items inside added subtrees,
+ * and items (including enclosing items) whose descendants changed.
+ * Removed items are not returned; they simply drop out of the next `summarize`.
+ */
+export function itemsAffectedBy(records: Iterable<MutationRecord>, itemSelector: string): Set<Element> {
+  const items = new Set<Element>();
+  // nodeType instead of instanceof, so nodes from other realms (frames) work too.
+  const isElement = (node: Node): node is Element => node.nodeType === Node.ELEMENT_NODE;
+  const addEnclosing = (node: Node) => {
+    let el = (isElement(node) ? node : node.parentElement)?.closest(itemSelector) ?? null;
+    while (el) {
+      items.add(el);
+      el = el.parentElement?.closest(itemSelector) ?? null;
+    }
+  };
+  for (const record of records) {
+    addEnclosing(record.target);
+    record.addedNodes.forEach((node) => {
+      if (!isElement(node) || !node.isConnected) return;
+      if (node.matches(itemSelector)) items.add(node);
+      node.querySelectorAll(itemSelector).forEach((el) => items.add(el));
+    });
+  }
+  // Items detached since the mutation don't need work.
+  for (const el of items) if (!el.isConnected) items.delete(el);
+  return items;
+}
+
+/** Rescans only the items touched by the given mutations and returns what is filtered. */
+export function scanMutations(
+  root: ParentNode,
+  records: Iterable<MutationRecord>,
+  adapter: SiteAdapter,
+  matcher: Matcher,
+): ScanSummary {
+  scanItems(itemsAffectedBy(records, adapter.itemSelector), matcher);
+  return summarize(root, matcher.profileNames);
 }
 
 /** True when two summaries report the same counts, so a repeat report can be skipped. */

@@ -1,4 +1,12 @@
-import { clearAll, EMPTY_SUMMARY, sameSummary, scan, STYLE_CSS, type ScanSummary } from '../core/dom';
+import {
+  clearAll,
+  EMPTY_SUMMARY,
+  sameSummary,
+  scan,
+  scanMutations,
+  STYLE_CSS,
+  type ScanSummary,
+} from '../core/dom';
 import { compileProfiles, type Matcher } from '../core/matcher';
 import { profilesForHost } from '../core/settings';
 import { adapterForHost, type SiteAdapter } from '../core/sites';
@@ -10,6 +18,8 @@ let adapter: SiteAdapter | null = null;
 let matcher: Matcher | null = null;
 let summary: ScanSummary = EMPTY_SUMMARY;
 let scheduled = false;
+/** Mutations seen since the last scan; only the items they touch are rescanned. */
+let pending: MutationRecord[] = [];
 
 function injectStyle(): void {
   if (document.getElementById('privacy-layer-style')) return;
@@ -30,8 +40,9 @@ function report(next: ScanSummary): void {
   });
 }
 
+/** Rescans every item, e.g. after the settings changed. */
 function run(): void {
-  scheduled = false;
+  pending = []; // covered by the full scan; a pending incremental run then only recounts
   if (!adapter || !matcher || matcher.size === 0) {
     clearAll(document);
     report(EMPTY_SUMMARY);
@@ -40,10 +51,20 @@ function run(): void {
   report(scan(document, adapter, matcher));
 }
 
-function schedule(): void {
+/** Rescans only the items touched since the last scan. */
+function runIncremental(): void {
+  scheduled = false;
+  const records = pending;
+  pending = [];
+  if (!adapter || !matcher || matcher.size === 0) return;
+  report(scanMutations(document, records, adapter, matcher));
+}
+
+function onMutations(records: MutationRecord[]): void {
+  pending.push(...records);
   if (scheduled) return;
   scheduled = true;
-  setTimeout(run, 150);
+  setTimeout(runIncremental, 150);
 }
 
 function apply(settings: Settings): void {
@@ -59,6 +80,11 @@ chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) =
   if (message?.type === 'get-page-summary') sendResponse(summary);
 });
 
-new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });
+// characterData catches text edited in place (e.g. a post whose text is filled in later).
+new MutationObserver(onMutations).observe(document.documentElement, {
+  childList: true,
+  characterData: true,
+  subtree: true,
+});
 onSettingsChanged(apply);
 loadSettings().then(apply);

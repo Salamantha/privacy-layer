@@ -35,7 +35,12 @@ export function ruleToRegExp(rule: FilterRule): RegExp {
 }
 
 export class Matcher {
-  constructor(private readonly rules: readonly CompiledRule[]) {}
+  /** Profile id → name for every profile that has at least one compiled rule. */
+  readonly profileNames: ReadonlyMap<string, string>;
+
+  constructor(private readonly rules: readonly CompiledRule[]) {
+    this.profileNames = new Map(rules.map(({ result }) => [result.profileId, result.profileName]));
+  }
 
   get size(): number {
     return this.rules.length;
