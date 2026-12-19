@@ -10,12 +10,16 @@
       li { padding: 3px 0; }
       label { display: flex; gap: 6px; align-items: center; }
       #count { color: #666; margin: 4px 0 8px; }
+      #matches { color: #666; margin: -4px 0 8px; padding-left: 10px; }
+      #matches li { padding: 1px 0; }
+      #matches:empty { display: none; }
       button { width: 100%; padding: 6px; }
     </style>
   </head>
   <body>
     <h1>Privacy Layer</h1>
     <div id="count"></div>
+    <ul id="matches" aria-label="Matches per profile on this page"></ul>
     <label><input type="checkbox" id="paused" /> Pause all filtering</label>
     <ul id="profiles"></ul>
     <button id="options" type="button">Edit filters…</button>

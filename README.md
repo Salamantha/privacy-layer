@@ -16,7 +16,7 @@ Early stage. Desktop browser extension (Chrome, Edge, Brave and other Chromium b
 - keyword, phrase and regex rules (unicode-aware whole-word matching); add `!cs` to a rule line for case-sensitive matching or `!partial` to match inside longer words, and `!off` to keep a rule but disable it
 - profiles with their own action (hide / collapse / blur) and site scope
 - built-in support for Instagram, X, Reddit, YouTube, GitHub and LinkedIn, plus an opt-in generic mode for other sites
-- a popup with per-page counts and a global pause (the toolbar icon turns grey while paused), and an options page for editing filters
+- a popup with per-page counts (in total and per profile) and a global pause (the toolbar icon turns grey while paused), and an options page for editing filters
 
 See [TASKS.md](TASKS.md) for the roadmap.
 

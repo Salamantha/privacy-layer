@@ -1,4 +1,4 @@
-import { clearAll, scan, STYLE_CSS } from '../core/dom';
+import { clearAll, EMPTY_SUMMARY, sameSummary, scan, STYLE_CSS, type ScanSummary } from '../core/dom';
 import { compileProfiles, type Matcher } from '../core/matcher';
 import { profilesForHost } from '../core/settings';
 import { adapterForHost, type SiteAdapter } from '../core/sites';
@@ -8,7 +8,7 @@ import { loadSettings, onSettingsChanged, type Message } from './storage';
 const host = location.hostname;
 let adapter: SiteAdapter | null = null;
 let matcher: Matcher | null = null;
-let filteredCount = 0;
+let summary: ScanSummary = EMPTY_SUMMARY;
 let scheduled = false;
 
 function injectStyle(): void {
@@ -19,10 +19,12 @@ function injectStyle(): void {
   (document.head ?? document.documentElement).append(style);
 }
 
-function report(count: number): void {
-  if (count === filteredCount) return;
-  filteredCount = count;
-  const message: Message = { type: 'filtered-count', count };
+function report(next: ScanSummary): void {
+  if (sameSummary(next, summary)) return;
+  const totalChanged = next.total !== summary.total;
+  summary = next;
+  if (!totalChanged) return; // the badge only shows the total
+  const message: Message = { type: 'filtered-count', count: next.total };
   chrome.runtime.sendMessage(message).catch(() => {
     /* background may be asleep; the popup asks again when opened */
   });
@@ -32,7 +34,7 @@ function run(): void {
   scheduled = false;
   if (!adapter || !matcher || matcher.size === 0) {
     clearAll(document);
-    report(0);
+    report(EMPTY_SUMMARY);
     return;
   }
   report(scan(document, adapter, matcher));
@@ -54,7 +56,7 @@ function apply(settings: Settings): void {
 }
 
 chrome.runtime.onMessage.addListener((message: Message, _sender, sendResponse) => {
-  if (message?.type === 'get-filtered-count') sendResponse(filteredCount);
+  if (message?.type === 'get-page-summary') sendResponse(summary);
 });
 
 new MutationObserver(schedule).observe(document.documentElement, { childList: true, subtree: true });

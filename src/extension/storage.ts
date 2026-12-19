@@ -19,4 +19,5 @@ export function onSettingsChanged(callback: (settings: Settings) => void): void 
   });
 }
 
-export type Message = { type: 'filtered-count'; count: number } | { type: 'get-filtered-count' };
+/** The content script answers `get-page-summary` with a `ScanSummary` (see core/dom). */
+export type Message = { type: 'filtered-count'; count: number } | { type: 'get-page-summary' };

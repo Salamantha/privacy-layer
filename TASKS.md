@@ -13,7 +13,7 @@ Reorder this list to change priorities.
 - [x] Options page: show rule errors inline next to the profile that has them, instead of one status line.
 - [x] Options page: per-rule toggles for "case sensitive" and "whole word" (extend the line format, e.g. a `!cs` suffix, or add a small rule editor; document the choice).
 - [x] Options page: keep disabled rules (`enabled: false`) when saving. The line format can't express them yet, so they come back enabled after a save (e.g. a `!off` suffix or a leading marker).
-- [ ] Popup: show which profiles matched on the current page and how often (content script keeps per-profile counts).
+- [x] Popup: show which profiles matched on the current page and how often (content script keeps per-profile counts).
 - [ ] Performance: only rescan items added or changed since the last scan (track MutationObserver records) and add a test for incremental scanning.
 - [ ] Blur action: add an overlay label ("Blurred by Privacy Layer · click to show") so it is clear why something is blurred.
 
