@@ -194,6 +194,27 @@ describe('incremental scanning', () => {
     expect(el('late').getAttribute(ATTR)).toBe('hide');
   });
 
+  it('restores elements that stop matching the item selector through an attribute change', async () => {
+    document.body.innerHTML = `
+      <article id="t" data-testid="tweet">Dune spoilers</article>
+      <article id="u" data-testid="tweet">Dune again</article>`;
+    const matcher = matcherFor('collapse', 'dune');
+    expect(scan(document, xAdapter, matcher).total).toBe(2);
+    const records = await recordsOf(() => el('t').setAttribute('data-testid', 'placeholder'));
+    expect(scanMutations(document, records, xAdapter, matcher)).toEqual({
+      total: 1,
+      profiles: [{ profileId: 'p', profileName: 'Dune', count: 1 }],
+    });
+    expect(el('t').hasAttribute(ATTR)).toBe(false);
+    expect(el('t').previousElementSibling).toBeNull(); // placeholder removed
+    expect(el('u').getAttribute(ATTR)).toBe('collapse');
+
+    // A full scan restores them too, e.g. after the settings changed.
+    el('u').removeAttribute('data-testid');
+    expect(scan(document, xAdapter, matcher)).toEqual(EMPTY_SUMMARY);
+    expect(document.querySelectorAll('.privacy-layer-placeholder')).toHaveLength(0);
+  });
+
   it('includes items inside an element whose selector attribute changed', async () => {
     document.body.innerHTML = '<div id="list"><div id="row">Dune</div></div>';
     const selector = '[data-testid="results-list"] > div';

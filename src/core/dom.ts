@@ -126,8 +126,20 @@ export function summarize(root: ParentNode, profileNames: ReadonlyMap<string, st
   return { total, profiles };
 }
 
+/**
+ * Restores elements that carry an effect but no longer match the item selector, e.g. after
+ * the site changed an attribute the selector depends on. Like `summarize`, this only queries
+ * marked elements, so it is cheap.
+ */
+export function clearNonItems(root: ParentNode, itemSelector: string): void {
+  root.querySelectorAll(`[${ATTR}]`).forEach((el) => {
+    if (!el.matches(itemSelector)) clearAction(el);
+  });
+}
+
 /** Applies the matcher to every item on the page and returns what is filtered. */
 export function scan(root: ParentNode, adapter: SiteAdapter, matcher: Matcher): ScanSummary {
+  clearNonItems(root, adapter.itemSelector);
   scanItems(root.querySelectorAll(adapter.itemSelector), matcher);
   return summarize(root, matcher.profileNames);
 }
@@ -212,6 +224,7 @@ export function scanMutations(
   adapter: SiteAdapter,
   matcher: Matcher,
 ): ScanSummary {
+  clearNonItems(root, adapter.itemSelector);
   scanItems(itemsAffectedBy(records, adapter.itemSelector), matcher);
   return summarize(root, matcher.profileNames);
 }
