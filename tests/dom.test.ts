@@ -5,6 +5,7 @@ import {
   clearAll,
   EMPTY_SUMMARY,
   itemsAffectedBy,
+  observedAttributes,
   sameSummary,
   scan,
   scanMutations,
@@ -14,6 +15,8 @@ import { parseRuleLines } from '../src/core/settings';
 import type { FilterAction } from '../src/core/types';
 
 const adapter = { id: 'test', hosts: [], itemSelector: 'article' };
+/** The observer in these tests uses X's attribute filter, so `data-testid` changes are recorded. */
+const xAdapter = { id: 'x', hosts: [], itemSelector: 'article[data-testid="tweet"], [data-testid="results-list"] > div' };
 
 function matcherFor(action: FilterAction, rules: string) {
   return compileProfiles([
@@ -91,7 +94,12 @@ describe('scan', () => {
 async function recordsOf(mutate: () => void): Promise<MutationRecord[]> {
   const records: MutationRecord[] = [];
   const observer = new MutationObserver((batch) => records.push(...batch));
-  observer.observe(document.body, { childList: true, characterData: true, subtree: true });
+  observer.observe(document.body, {
+    childList: true,
+    characterData: true,
+    subtree: true,
+    attributeFilter: observedAttributes(xAdapter.itemSelector),
+  });
   mutate();
   await new Promise((resolve) => setTimeout(resolve, 0));
   observer.disconnect();
@@ -151,6 +159,75 @@ describe('incremental scanning', () => {
     });
     expect(scanMutations(document, records, adapter, matcher)).toEqual(EMPTY_SUMMARY);
     expect(el('a').hasAttribute(ATTR)).toBe(false);
+  });
+
+  it('rescans an item when a lazy-loaded image gets its alt text or an aria-label changes', async () => {
+    document.body.innerHTML = `
+      <article id="img"><img id="lazy" src="x.png" /></article>
+      <article id="lbl"><span id="s" aria-label="Cats"></span></article>
+      <article id="other">Other</article>`;
+    const matcher = matcherFor('hide', 'arrakis\ndune');
+    expect(scan(document, adapter, matcher)).toEqual(EMPTY_SUMMARY);
+    const records = await recordsOf(() => {
+      el('lazy').setAttribute('alt', 'Arrakis at dawn');
+      el('s').setAttribute('aria-label', 'Dune');
+    });
+    expect([...itemsAffectedBy(records, 'article')].map((item) => item.id).sort()).toEqual(['img', 'lbl']);
+    expect(scanMutations(document, records, adapter, matcher).total).toBe(2);
+    expect(el('img').getAttribute(ATTR)).toBe('hide');
+    expect(el('lbl').getAttribute(ATTR)).toBe('hide');
+  });
+
+  it('picks up elements that start matching the item selector through an attribute change', async () => {
+    document.body.innerHTML = `
+      <article id="late">Dune spoilers</article>
+      <div id="list"><article id="nested">Dune again</article></div>`;
+    const matcher = matcherFor('hide', 'dune');
+    expect(scan(document, xAdapter, matcher)).toEqual(EMPTY_SUMMARY);
+    const records = await recordsOf(() => {
+      el('late').setAttribute('data-testid', 'tweet');
+      el('nested').setAttribute('data-testid', 'tweet');
+      el('list').className = 'unrelated'; // not observed for this selector
+    });
+    expect(records.every((r) => r.attributeName !== 'class')).toBe(true);
+    expect(scanMutations(document, records, xAdapter, matcher).total).toBe(2);
+    expect(el('late').getAttribute(ATTR)).toBe('hide');
+  });
+
+  it('includes items inside an element whose selector attribute changed', async () => {
+    document.body.innerHTML = '<div id="list"><div id="row">Dune</div></div>';
+    const selector = '[data-testid="results-list"] > div';
+    const records = await recordsOf(() => el('list').setAttribute('data-testid', 'results-list'));
+    expect([...itemsAffectedBy(records, selector)].map((item) => item.id)).toEqual(['row']);
+  });
+
+  it('does not react to its own marker attributes', async () => {
+    const records = await recordsOf(() => scan(document, adapter, matcherFor('hide', 'dune')));
+    expect(records.filter((r) => r.type === 'attributes')).toHaveLength(0);
+  });
+});
+
+describe('observedAttributes', () => {
+  it('watches text attributes plus the attributes, classes and ids the selector uses', () => {
+    expect(observedAttributes('article')).toEqual(['alt', 'aria-label']);
+    expect(observedAttributes('article[data-testid="tweet"]')).toEqual(['alt', 'aria-label', 'data-testid']);
+    expect(observedAttributes('shreddit-post, div[data-testid="post-container"], .thing.link')).toEqual([
+      'alt',
+      'aria-label',
+      'class',
+      'data-testid',
+    ]);
+    expect(observedAttributes('#user-repositories-list li, [role="article"]')).toEqual([
+      'alt',
+      'aria-label',
+      'id',
+      'role',
+    ]);
+  });
+
+  it('ignores dots and hashes inside quoted attribute values and never watches its own markers', () => {
+    expect(observedAttributes('a[href="example.com/#top"]')).toEqual(['alt', 'aria-label', 'href']);
+    expect(observedAttributes(`[${ATTR}]`)).toEqual(['alt', 'aria-label']);
   });
 });
 

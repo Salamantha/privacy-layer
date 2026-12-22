@@ -132,10 +132,44 @@ export function scan(root: ParentNode, adapter: SiteAdapter, matcher: Matcher): 
   return summarize(root, matcher.profileNames);
 }
 
+/** Attributes whose values `itemText` reads. */
+export const TEXT_ATTRIBUTES: readonly string[] = ['alt', 'aria-label'];
+
 /**
- * The items whose content may have changed according to MutationObserver records
- * (childList and characterData): items that were added, items inside added subtrees,
- * and items (including enclosing items) whose descendants changed.
+ * Attributes an element's match against `itemSelector` depends on: names in `[attr]`
+ * selectors, plus `class` and `id` when the selector uses `.class` or `#id`.
+ */
+export function selectorAttributes(itemSelector: string): string[] {
+  // Drop quoted attribute values first, so `[href="a.com"]` doesn't look like a class selector.
+  const bare = itemSelector.replace(/"(?:[^"\\]|\\.)*"|'(?:[^'\\]|\\.)*'/g, '""');
+  const names = new Set<string>();
+  for (const [, name] of bare.matchAll(/\[\s*([\w-]+)/g)) if (name) names.add(name.toLowerCase());
+  const outsideBrackets = bare.replace(/\[[^\]]*\]/g, '');
+  if (/\.[\w-]/.test(outsideBrackets)) names.add('class');
+  if (/#[\w-]/.test(outsideBrackets)) names.add('id');
+  return [...names];
+}
+
+/**
+ * The `attributeFilter` for the page's MutationObserver: attributes that change an item's
+ * text or whether an element is an item. Our own marker attributes are never included,
+ * so applying an action doesn't trigger another scan.
+ */
+export function observedAttributes(itemSelector: string): string[] {
+  const names = new Set([...TEXT_ATTRIBUTES, ...selectorAttributes(itemSelector)]);
+  names.delete(ATTR);
+  names.delete(PROFILE_ATTR);
+  names.delete(REVEALED);
+  return [...names].sort();
+}
+
+/**
+ * The items whose content may have changed according to MutationObserver records:
+ * - childList / characterData: items that were added, items inside added subtrees,
+ *   and items (including enclosing items) whose descendants changed;
+ * - attributes in `TEXT_ATTRIBUTES` (e.g. a lazy-loaded image's `alt`): the enclosing items;
+ * - other attributes (those the item selector depends on): the element and the items inside
+ *   it, which may have started matching the selector (e.g. `data-testid` set late).
  * Removed items are not returned; they simply drop out of the next `summarize`.
  */
 export function itemsAffectedBy(records: Iterable<MutationRecord>, itemSelector: string): Set<Element> {
@@ -149,12 +183,21 @@ export function itemsAffectedBy(records: Iterable<MutationRecord>, itemSelector:
       el = el.parentElement?.closest(itemSelector) ?? null;
     }
   };
+  const addWithin = (node: Node) => {
+    if (!isElement(node)) return;
+    if (node.matches(itemSelector)) items.add(node);
+    node.querySelectorAll(itemSelector).forEach((el) => items.add(el));
+  };
   for (const record of records) {
+    if (record.type === 'attributes') {
+      const name = record.attributeName ?? '';
+      if (TEXT_ATTRIBUTES.includes(name)) addEnclosing(record.target);
+      else addWithin(record.target);
+      continue;
+    }
     addEnclosing(record.target);
     record.addedNodes.forEach((node) => {
-      if (!isElement(node) || !node.isConnected) return;
-      if (node.matches(itemSelector)) items.add(node);
-      node.querySelectorAll(itemSelector).forEach((el) => items.add(el));
+      if (node.isConnected) addWithin(node);
     });
   }
   // Items detached since the mutation don't need work.
