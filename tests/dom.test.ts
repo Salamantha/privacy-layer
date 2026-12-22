@@ -52,6 +52,35 @@ describe('scan', () => {
     expect(el('a').hasAttribute(ATTR)).toBe(false);
   });
 
+  it('updates the placeholder label when another profile with the same action takes over', () => {
+    // "The new Dune trailer" matches both profiles; only one is enabled at a time.
+    const profiles = (active: 'dune' | 'trailers', trailersName = 'Trailers') =>
+      compileProfiles([
+        { id: 'dune', name: 'Dune', action: 'collapse', sites: [], enabled: active === 'dune', rules: parseRuleLines('dune') },
+        {
+          id: 'trailers',
+          name: trailersName,
+          action: 'collapse',
+          sites: [],
+          enabled: active === 'trailers',
+          rules: parseRuleLines('trailer'),
+        },
+      ]).matcher;
+    const label = () => el('a').previousElementSibling!.textContent;
+    scan(document, adapter, profiles('dune'));
+    expect(label()).toContain('Hidden by Privacy Layer · Dune');
+    const bar = el('a').previousElementSibling;
+
+    scan(document, adapter, profiles('trailers'));
+    expect(label()).toContain('Hidden by Privacy Layer · Trailers');
+    expect(el('a').previousElementSibling).toBe(bar); // same placeholder, no flicker
+
+    // Renaming the profile updates the label too.
+    scan(document, adapter, profiles('trailers', 'Movie trailers'));
+    expect(label()).toContain('Hidden by Privacy Layer · Movie trailers');
+    expect(document.querySelectorAll('.privacy-layer-placeholder')).toHaveLength(1);
+  });
+
   it('restores items when rules no longer match', () => {
     scan(document, adapter, matcherFor('collapse', 'dune'));
     scan(document, adapter, matcherFor('collapse', 'cat'));

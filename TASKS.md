@@ -17,7 +17,7 @@ Reorder this list to change priorities.
 - [x] Performance: only rescan items added or changed since the last scan (track MutationObserver records) and add a test for incremental scanning.
 - [x] Incremental scanning: also rescan items when matched attributes change (`alt`, `aria-label`, e.g. lazy-loaded images) by observing those attributes with an `attributeFilter`, and when an element starts matching the item selector through an attribute change (e.g. X sets `data-testid` late).
 - [x] Incremental scanning: clear the effect from an element that stops matching the item selector through an attribute change (it currently stays hidden or blurred until the next full scan).
-- [ ] Collapse placeholder: update the "Hidden by Privacy Layer · <profile>" label when a different profile with the same action takes over an item (it currently keeps the old name).
+- [x] Collapse placeholder: update the "Hidden by Privacy Layer · <profile>" label when a different profile with the same action takes over an item (it currently keeps the old name).
 - [ ] Blur action: add an overlay label ("Blurred by Privacy Layer · click to show") so it is clear why something is blurred.
 
 ## Next

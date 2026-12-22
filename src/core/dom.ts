@@ -47,9 +47,22 @@ export function clearAction(el: Element): void {
   removePlaceholder(el);
 }
 
+function placeholderLabel(profileName: string): string {
+  return `Hidden by Privacy Layer · ${profileName}`;
+}
+
 export function applyAction(el: Element, match: MatchResult): void {
   if (el.getAttribute(PROFILE_ATTR) !== match.profileId) el.setAttribute(PROFILE_ATTR, match.profileId);
-  if (el.getAttribute(ATTR) === match.action) return;
+  if (el.getAttribute(ATTR) === match.action) {
+    // Same action, but maybe another (or a renamed) profile: keep the placeholder, update its name.
+    if (match.action === 'collapse') {
+      const prev = el.previousElementSibling;
+      const label = prev?.classList.contains(PLACEHOLDER_CLASS) ? prev.querySelector('span') : null;
+      const text = placeholderLabel(match.profileName);
+      if (label && label.textContent !== text) label.textContent = text;
+    }
+    return;
+  }
   removePlaceholder(el);
   el.setAttribute(ATTR, match.action);
 
@@ -58,7 +71,7 @@ export function applyAction(el: Element, match: MatchResult): void {
     const bar = doc.createElement('div');
     bar.className = PLACEHOLDER_CLASS;
     const label = doc.createElement('span');
-    label.textContent = `Hidden by Privacy Layer · ${match.profileName}`;
+    label.textContent = placeholderLabel(match.profileName);
     const button = doc.createElement('button');
     button.type = 'button';
     button.textContent = 'Show';
