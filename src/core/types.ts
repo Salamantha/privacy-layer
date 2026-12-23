@@ -5,7 +5,7 @@ export type MatchMode = 'keyword' | 'regex';
  * What happens to a matching item.
  * - hide: removed from view entirely
  * - collapse: replaced by a small "hidden" bar the user can expand
- * - blur: stays in place but blurred until clicked
+ * - blur: stays in place but blurred, with a "Blurred by Privacy Layer" label above it, until clicked
  */
 export type FilterAction = 'hide' | 'collapse' | 'blur';
 

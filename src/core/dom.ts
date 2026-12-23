@@ -7,6 +7,8 @@ export const ATTR = 'data-privacy-layer';
 export const PROFILE_ATTR = 'data-privacy-layer-profile';
 const REVEALED = 'data-privacy-layer-revealed';
 const PLACEHOLDER_CLASS = 'privacy-layer-placeholder';
+/** Extra class on the label shown above a blurred item. */
+const BLUR_LABEL_CLASS = 'privacy-layer-blur-label';
 
 export const STYLE_CSS = `
 [${ATTR}="hide"], [${ATTR}="collapse"] { display: none !important; }
@@ -19,6 +21,7 @@ export const STYLE_CSS = `
   margin-left: auto; font: inherit; color: inherit; background: none; border: 1px solid #bbb;
   border-radius: 6px; padding: 2px 8px; cursor: pointer;
 }
+.${BLUR_LABEL_CLASS} { margin: 6px 0 2px; padding: 4px 12px; font-size: 12px; cursor: pointer; }
 `;
 
 /** Text used for matching: visible text plus image alt text and aria labels. */
@@ -47,18 +50,41 @@ export function clearAction(el: Element): void {
   removePlaceholder(el);
 }
 
-function placeholderLabel(profileName: string): string {
-  return `Hidden by Privacy Layer · ${profileName}`;
+type LabelledAction = 'collapse' | 'blur';
+
+function placeholderLabel(action: LabelledAction, profileName: string): string {
+  return action === 'collapse'
+    ? `Hidden by Privacy Layer · ${profileName}`
+    : `Blurred by Privacy Layer · ${profileName} · click to show`;
+}
+
+/**
+ * Inserts the bar shown before a collapsed or blurred item. It is a sibling rather than a
+ * child: a child of a blurred item would be blurred too, and site-owned subtrees are best
+ * left alone. "Show" reveals the item; for a blur label, a click anywhere on it does.
+ */
+function insertPlaceholder(el: Element, action: LabelledAction, profileName: string): void {
+  const doc = el.ownerDocument;
+  const bar = doc.createElement('div');
+  bar.className = action === 'blur' ? `${PLACEHOLDER_CLASS} ${BLUR_LABEL_CLASS}` : PLACEHOLDER_CLASS;
+  const label = doc.createElement('span');
+  label.textContent = placeholderLabel(action, profileName);
+  const button = doc.createElement('button');
+  button.type = 'button';
+  button.textContent = 'Show';
+  (action === 'blur' ? bar : button).addEventListener('click', () => reveal(el));
+  bar.append(label, button);
+  el.before(bar);
 }
 
 export function applyAction(el: Element, match: MatchResult): void {
   if (el.getAttribute(PROFILE_ATTR) !== match.profileId) el.setAttribute(PROFILE_ATTR, match.profileId);
   if (el.getAttribute(ATTR) === match.action) {
     // Same action, but maybe another (or a renamed) profile: keep the placeholder, update its name.
-    if (match.action === 'collapse') {
+    if (match.action !== 'hide') {
       const prev = el.previousElementSibling;
       const label = prev?.classList.contains(PLACEHOLDER_CLASS) ? prev.querySelector('span') : null;
-      const text = placeholderLabel(match.profileName);
+      const text = placeholderLabel(match.action, match.profileName);
       if (label && label.textContent !== text) label.textContent = text;
     }
     return;
@@ -66,24 +92,15 @@ export function applyAction(el: Element, match: MatchResult): void {
   removePlaceholder(el);
   el.setAttribute(ATTR, match.action);
 
-  if (match.action === 'collapse') {
-    const doc = el.ownerDocument;
-    const bar = doc.createElement('div');
-    bar.className = PLACEHOLDER_CLASS;
-    const label = doc.createElement('span');
-    label.textContent = placeholderLabel(match.profileName);
-    const button = doc.createElement('button');
-    button.type = 'button';
-    button.textContent = 'Show';
-    button.addEventListener('click', () => reveal(el));
-    bar.append(label, button);
-    el.before(bar);
-  } else if (match.action === 'blur') {
+  if (match.action === 'hide') return;
+  insertPlaceholder(el, match.action, match.profileName);
+  if (match.action === 'blur') {
     const onClick = (event: Event) => {
+      el.removeEventListener('click', onClick, true);
+      // Already revealed (e.g. through the label) or switched to another action: let the click through.
       if (el.getAttribute(ATTR) !== 'blur') return;
       event.preventDefault();
       event.stopPropagation();
-      el.removeEventListener('click', onClick, true);
       reveal(el);
     };
     el.addEventListener('click', onClick, true);

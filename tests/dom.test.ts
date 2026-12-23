@@ -81,6 +81,52 @@ describe('scan', () => {
     expect(document.querySelectorAll('.privacy-layer-placeholder')).toHaveLength(1);
   });
 
+  it('blur shows a label above the item that reveals it when clicked', () => {
+    scan(document, adapter, matcherFor('blur', 'dune'));
+    expect(el('a').getAttribute(ATTR)).toBe('blur');
+    const bar = el('a').previousElementSibling as HTMLElement;
+    expect(bar.classList.contains('privacy-layer-placeholder')).toBe(true);
+    expect(bar.textContent).toContain('Blurred by Privacy Layer · Dune · click to show');
+    bar.click();
+    expect(el('a').hasAttribute(ATTR)).toBe(false);
+    expect(document.querySelectorAll('.privacy-layer-placeholder')).toHaveLength(0);
+    scan(document, adapter, matcherFor('blur', 'dune'));
+    expect(el('a').hasAttribute(ATTR)).toBe(false);
+  });
+
+  it('clicking a blurred item reveals it and removes its label', () => {
+    scan(document, adapter, matcherFor('blur', 'dune'));
+    const click = new MouseEvent('click', { bubbles: true, cancelable: true });
+    el('a').dispatchEvent(click);
+    expect(click.defaultPrevented).toBe(true);
+    expect(el('a').hasAttribute(ATTR)).toBe(false);
+    expect(document.querySelectorAll('.privacy-layer-placeholder')).toHaveLength(0);
+    // Later clicks go through to the page as usual.
+    const next = new MouseEvent('click', { bubbles: true, cancelable: true });
+    el('a').dispatchEvent(next);
+    expect(next.defaultPrevented).toBe(false);
+  });
+
+  it('swaps the label when an item changes between blur and collapse', () => {
+    scan(document, adapter, matcherFor('blur', 'dune'));
+    scan(document, adapter, matcherFor('collapse', 'dune'));
+    expect(document.querySelectorAll('.privacy-layer-placeholder')).toHaveLength(1);
+    expect(el('a').previousElementSibling!.textContent).toContain('Hidden by Privacy Layer · Dune');
+    scan(document, adapter, matcherFor('hide', 'dune'));
+    expect(document.querySelectorAll('.privacy-layer-placeholder')).toHaveLength(0);
+  });
+
+  it('updates the blur label when the profile is renamed', () => {
+    const named = (name: string) =>
+      compileProfiles([{ id: 'p', name, action: 'blur', sites: [], enabled: true, rules: parseRuleLines('dune') }])
+        .matcher;
+    scan(document, adapter, named('Dune'));
+    const bar = el('a').previousElementSibling;
+    scan(document, adapter, named('Spoilers'));
+    expect(el('a').previousElementSibling).toBe(bar);
+    expect(bar!.textContent).toContain('Blurred by Privacy Layer · Spoilers');
+  });
+
   it('restores items when rules no longer match', () => {
     scan(document, adapter, matcherFor('collapse', 'dune'));
     scan(document, adapter, matcherFor('collapse', 'cat'));

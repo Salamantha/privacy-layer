@@ -18,7 +18,8 @@ Reorder this list to change priorities.
 - [x] Incremental scanning: also rescan items when matched attributes change (`alt`, `aria-label`, e.g. lazy-loaded images) by observing those attributes with an `attributeFilter`, and when an element starts matching the item selector through an attribute change (e.g. X sets `data-testid` late).
 - [x] Incremental scanning: clear the effect from an element that stops matching the item selector through an attribute change (it currently stays hidden or blurred until the next full scan).
 - [x] Collapse placeholder: update the "Hidden by Privacy Layer · <profile>" label when a different profile with the same action takes over an item (it currently keeps the old name).
-- [ ] Blur action: add an overlay label ("Blurred by Privacy Layer · click to show") so it is clear why something is blurred.
+- [x] Blur action: add an overlay label ("Blurred by Privacy Layer · click to show") so it is clear why something is blurred.
+- [ ] Placeholders: exclude our own collapse/blur labels from `itemText`, so an enclosing item (nested item selectors) doesn't match on the label text (e.g. "Hidden by Privacy Layer · Politics" matching the rule `politics`).
 
 ## Next
 
