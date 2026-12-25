@@ -19,7 +19,8 @@ Reorder this list to change priorities.
 - [x] Incremental scanning: clear the effect from an element that stops matching the item selector through an attribute change (it currently stays hidden or blurred until the next full scan).
 - [x] Collapse placeholder: update the "Hidden by Privacy Layer · <profile>" label when a different profile with the same action takes over an item (it currently keeps the old name).
 - [x] Blur action: add an overlay label ("Blurred by Privacy Layer · click to show") so it is clear why something is blurred.
-- [ ] Placeholders: exclude our own collapse/blur labels from `itemText`, so an enclosing item (nested item selectors) doesn't match on the label text (e.g. "Hidden by Privacy Layer · Politics" matching the rule `politics`).
+- [x] Placeholders: exclude our own collapse/blur labels from `itemText`, so an enclosing item (nested item selectors) doesn't match on the label text (e.g. "Hidden by Privacy Layer · Politics" matching the rule `politics`).
+- [ ] `itemText`: separate the text of adjacent block elements with a space. `textContent` joins `<p>Thread</p><p>Election</p>` into "ThreadElection", so whole-word rules miss words at block boundaries.
 
 ## Next
 

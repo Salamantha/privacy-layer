@@ -24,10 +24,33 @@ export const STYLE_CSS = `
 .${BLUR_LABEL_CLASS} { margin: 6px 0 2px; padding: 4px 12px; font-size: 12px; cursor: pointer; }
 `;
 
-/** Text used for matching: visible text plus image alt text and aria labels. */
+/** Text of `el` without the text of our own placeholders (collapse and blur labels) inside it. */
+function textWithoutPlaceholders(el: Element): string {
+  // Fast path: most items contain no placeholder, and `textContent` is native.
+  if (!el.querySelector(`.${PLACEHOLDER_CLASS}`)) return el.textContent ?? '';
+  const doc = el.ownerDocument;
+  const walker = doc.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
+    acceptNode: (node) =>
+      node.nodeType === Node.ELEMENT_NODE && (node as Element).classList.contains(PLACEHOLDER_CLASS)
+        ? NodeFilter.FILTER_REJECT // skips the whole subtree
+        : NodeFilter.FILTER_ACCEPT,
+  });
+  let text = '';
+  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+    if (node.nodeType === Node.TEXT_NODE) text += node.nodeValue ?? '';
+  }
+  return text;
+}
+
+/**
+ * Text used for matching: visible text plus image alt text and aria labels. Our own
+ * placeholders are left out, so an enclosing item (nested item selectors) doesn't match
+ * on a label such as "Hidden by Privacy Layer · Politics".
+ */
 export function itemText(el: Element): string {
-  const parts = [el.textContent ?? ''];
+  const parts = [textWithoutPlaceholders(el)];
   el.querySelectorAll('img[alt], [aria-label]').forEach((node) => {
+    if (node.closest(`.${PLACEHOLDER_CLASS}`)) return;
     const extra = node.getAttribute('alt') ?? node.getAttribute('aria-label');
     if (extra) parts.push(extra);
   });

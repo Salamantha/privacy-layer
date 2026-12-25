@@ -5,6 +5,7 @@ import {
   clearAll,
   EMPTY_SUMMARY,
   itemsAffectedBy,
+  itemText,
   observedAttributes,
   sameSummary,
   scan,
@@ -155,6 +156,38 @@ describe('scan', () => {
     scan(document, adapter, matcherFor('collapse', 'dune'));
     (el('a').previousElementSibling!.querySelector('button') as HTMLButtonElement).click();
     expect(scan(document, adapter, matcherFor('collapse', 'dune'))).toEqual(EMPTY_SUMMARY);
+  });
+
+  it('does not match an enclosing item on our own placeholder labels', () => {
+    document.body.innerHTML = `
+      <article id="outer"><p>Thread</p>
+        <div><article id="inner">Election results</article></div></article>`;
+    const profiles = (innerAction: FilterAction) =>
+      compileProfiles([
+        { id: 'pol', name: 'Politics', action: innerAction, sites: [], enabled: true, rules: parseRuleLines('election') },
+        // Matches "Hidden by Privacy Layer · Politics", but no text the site wrote.
+        { id: 'word', name: 'Word', action: 'hide', sites: [], enabled: true, rules: parseRuleLines('politics') },
+      ]).matcher;
+    for (const action of ['collapse', 'blur'] as const) {
+      // The second scan sees the label inserted by the first, like the rescan its mutation triggers.
+      scan(document, adapter, profiles(action));
+      scan(document, adapter, profiles(action));
+      expect(el('inner').getAttribute(ATTR)).toBe(action);
+      expect(el('inner').previousElementSibling!.textContent).toContain('Privacy Layer · Politics');
+      // The outer item matches on "Election" only, so the Politics profile applies, not Word.
+      expect(el('outer').getAttribute(ATTR)).toBe(action);
+      expect(el('outer').getAttribute('data-privacy-layer-profile')).toBe('pol');
+    }
+  });
+
+  it('itemText leaves out placeholder text and labels', () => {
+    document.body.innerHTML = `
+      <article id="x">Before
+        <div class="privacy-layer-placeholder"><span aria-label="Politics">Hidden · Politics</span><img alt="Politics" /></div>
+        <img alt="Desert" /> After</article>`;
+    expect(itemText(el('x'))).toBe('Before After Desert');
+    document.body.innerHTML = '<article id="y">Plain <b>text</b></article>';
+    expect(itemText(el('y'))).toBe('Plain text');
   });
 
   it('clearAll removes every effect', () => {
