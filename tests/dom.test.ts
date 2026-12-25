@@ -160,8 +160,7 @@ describe('scan', () => {
 
   it('does not match an enclosing item on our own placeholder labels', () => {
     document.body.innerHTML = `
-      <article id="outer"><p>Thread</p>
-        <div><article id="inner">Election results</article></div></article>`;
+      <article id="outer"><p>Thread</p><div><article id="inner">Election results</article></div></article>`;
     const profiles = (innerAction: FilterAction) =>
       compileProfiles([
         { id: 'pol', name: 'Politics', action: innerAction, sites: [], enabled: true, rules: parseRuleLines('election') },
@@ -188,6 +187,18 @@ describe('scan', () => {
     expect(itemText(el('x'))).toBe('Before After Desert');
     document.body.innerHTML = '<article id="y">Plain <b>text</b></article>';
     expect(itemText(el('y'))).toBe('Plain text');
+  });
+
+  it('itemText sets block elements apart but keeps inline markup inside words', () => {
+    document.body.innerHTML = `
+      <article id="x"><h2>Thread</h2><p>Election<br>night</p><div><span>Du</span><b>ne</b></div>tail<ul><li>a</li><li>b</li></ul></article>`;
+    expect(itemText(el('x'))).toBe('Thread Election night Dune tail a b');
+  });
+
+  it('matches whole words at block boundaries', () => {
+    document.body.innerHTML = '<article id="x"><p>Thread</p><p>Dune</p></article>';
+    expect(scan(document, adapter, matcherFor('hide', 'dune\nthread')).total).toBe(1);
+    expect(el('x').getAttribute(ATTR)).toBe('hide');
   });
 
   it('clearAll removes every effect', () => {

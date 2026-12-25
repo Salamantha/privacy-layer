@@ -24,20 +24,48 @@ export const STYLE_CSS = `
 .${BLUR_LABEL_CLASS} { margin: 6px 0 2px; padding: 4px 12px; font-size: 12px; cursor: pointer; }
 `;
 
-/** Text of `el` without the text of our own placeholders (collapse and blur labels) inside it. */
-function textWithoutPlaceholders(el: Element): string {
-  // Fast path: most items contain no placeholder, and `textContent` is native.
-  if (!el.querySelector(`.${PLACEHOLDER_CLASS}`)) return el.textContent ?? '';
-  const doc = el.ownerDocument;
-  const walker = doc.createTreeWalker(el, NodeFilter.SHOW_ELEMENT | NodeFilter.SHOW_TEXT, {
-    acceptNode: (node) =>
-      node.nodeType === Node.ELEMENT_NODE && (node as Element).classList.contains(PLACEHOLDER_CLASS)
-        ? NodeFilter.FILTER_REJECT // skips the whole subtree
-        : NodeFilter.FILTER_ACCEPT,
-  });
+/**
+ * Elements whose text is a separate line or block when rendered. Their text is set apart
+ * with spaces, so `<p>Thread</p><p>Election</p>` reads "Thread Election", not
+ * "ThreadElection". A fixed tag list rather than computed styles keeps this cheap and pure;
+ * sites that lay out `<span>`s as blocks are not covered.
+ */
+const BLOCK_TAGS: readonly string[] = [
+  'address', 'article', 'aside', 'blockquote', 'br', 'dd', 'details', 'div', 'dl', 'dt',
+  'figcaption', 'figure', 'footer', 'form', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6', 'header',
+  'hr', 'li', 'main', 'nav', 'ol', 'p', 'pre', 'section', 'summary', 'table', 'td', 'th',
+  'tr', 'ul',
+];
+const BLOCK_TAG_SET = new Set(BLOCK_TAGS);
+const SLOW_PATH_SELECTOR = [...BLOCK_TAGS, `.${PLACEHOLDER_CLASS}`].join(', ');
+
+/**
+ * Text of `el` with block elements set apart by spaces, and without the text of our own
+ * placeholders (collapse and blur labels) inside it.
+ */
+function visibleText(el: Element): string {
+  // Fast path: items with only inline content and no placeholder; `textContent` is native.
+  if (!el.querySelector(SLOW_PATH_SELECTOR)) return el.textContent ?? '';
   let text = '';
-  for (let node = walker.nextNode(); node; node = walker.nextNode()) {
-    if (node.nodeType === Node.TEXT_NODE) text += node.nodeValue ?? '';
+  // Iterative walk, so deeply nested markup can't overflow the stack. A string entry is a
+  // separator to emit once an element's children are done.
+  const stack: (Node | string)[] = [...el.childNodes].reverse();
+  while (stack.length) {
+    const node = stack.pop()!;
+    if (typeof node === 'string') {
+      text += node;
+    } else if (node.nodeType === Node.TEXT_NODE) {
+      text += node.nodeValue ?? '';
+    } else if (node.nodeType === Node.ELEMENT_NODE) {
+      const child = node as Element;
+      if (child.classList.contains(PLACEHOLDER_CLASS)) continue;
+      const block = BLOCK_TAG_SET.has(child.localName);
+      if (block) {
+        text += ' ';
+        stack.push(' ');
+      }
+      for (let i = child.childNodes.length - 1; i >= 0; i--) stack.push(child.childNodes[i]!);
+    }
   }
   return text;
 }
@@ -48,13 +76,13 @@ function textWithoutPlaceholders(el: Element): string {
  * on a label such as "Hidden by Privacy Layer · Politics".
  */
 export function itemText(el: Element): string {
-  const parts = [textWithoutPlaceholders(el)];
+  const parts = [visibleText(el)];
   el.querySelectorAll('img[alt], [aria-label]').forEach((node) => {
     if (node.closest(`.${PLACEHOLDER_CLASS}`)) return;
     const extra = node.getAttribute('alt') ?? node.getAttribute('aria-label');
     if (extra) parts.push(extra);
   });
-  return parts.join(' ').replace(/\s+/g, ' ');
+  return parts.join(' ').replace(/\s+/g, ' ').trim();
 }
 
 function removePlaceholder(el: Element): void {
